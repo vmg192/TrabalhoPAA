@@ -12,8 +12,7 @@
 \usepackage[all]{xy}
 \usepackage{soul,xcolor}
 
-\usepackage{mathpartir}
-\usepackage{tcolorbox}
+
 \usepackage{amsmath,amssymb}
 
 \newcommand{\tto}{\twoheadrightarrow}
@@ -24,11 +23,61 @@
 \newcommand{\rflavio}[1]{\st{#1}}
 \newcommand{\mtulio}[1]{{\color{blue}#1}}
 
-\title{A Formalização da correção do lgoritmo Mergesort}
-\author{Nome e matrícula}
+\title{Projeto de Formalização: Correção do Algoritmo Mergesort}
+\author{Vítor Matos Guimarães - 222034360}
 \date{\today}
 
 \begin{document}
 \maketitle
+
+\section{Introdução}
+O objetivo deste trabalho é formalizar a correção do algoritmo \texttt{mergesort} no assistente de provas Rocq (versão 9.1.1). A prova se baseia na demonstração de dois resultados principais:
+\begin{enumerate}
+    \item \texttt{mergesort} retorna uma lista ordenada (lema \texttt{mergesort\_sorted}).
+    \item \texttt{mergesort} preserva os elementos da lista original de forma exata (lema \texttt{mergesort\_perm}).
+\end{enumerate}
+
+O teorema \texttt{mergesort\_correto} é a união e conclusão lógica destas duas etapas de raciocínio.
+
+\section{Adaptações e Desafios de Implementação}
+\subsection{Compatibilidade de Versões}
+O código fornecido foi 1projetado para a nova especificação das bibliotecas do Rocq/Coq 9.x, utilizando propriedades como \texttt{length\_skipn} e \texttt{length\_firstn}. Optamos por instalar e configurar um ambiente de desenvolvimento rodando Rocq 9.1.1 (via \texttt{opam}) com o intuito de manter o código-fonte idêntico ao modelo fornecido, garantindo que a compilação fluísse sem as incompatibilidades inerentes a versões anteriores (como a versão 8.18).
+
+\subsection{Indução Funcional e Colisão de Nomes em \texttt{merge}}
+Um dos maiores desafios técnicos da formalização ocorreu durante a construção dos lemas \texttt{merge\_permuta} e \texttt{merge\_correto}. A função \texttt{merge} recebe como entrada uma tupla de duas listas: \texttt{p: list nat * list nat}. 
+
+Se aplicássemos a tática \texttt{functional induction (merge (l1, l2))} diretamente nos lemas, as variáveis locais de casamento de padrão introduzidas pelas equações do Coq 9 gerariam colisão (\textit{shadowing}) com as variáveis \texttt{l1} e \texttt{l2} do escopo global do teorema, impossibilitando a resolução.
+
+Para contornar este problema sem precisar alterar a especificação exigida na definição dos lemas, introduzimos dois lemas auxiliares que operam sobre o par de maneira genérica (\texttt{p}):
+\begin{itemize}
+    \item \texttt{merge\_permuta\_pair: forall p, Permutation (fst p ++ snd p) (merge p)}
+    \item \texttt{merge\_correto\_pair: forall p, Sorted le (fst p) -> Sorted le (snd p) -> Sorted le (merge p)}
+\end{itemize}
+Este \textit{design pattern} permitiu à indução funcional atuar livremente sobre \texttt{merge p}, e o resultado genérico comprovado nos ajudou a trivializar os teoremas \texttt{merge\_permuta} e \texttt{merge\_correto} originais por aplicação direta (\texttt{exact}).
+
+\section{Fases da Formalização}
+
+\subsection{Fase 2: Lemas Auxiliares de Ordenação}
+Os lemas preparatórios \texttt{le\_all\_sorted} e \texttt{sorted\_le\_all} foram demonstrados através de indução estrutural estrita sobre a cauda da lista (\texttt{induction l}). Para destrinchar as premissas atreladas às hipóteses \texttt{Sorted le (x::l)}, utilizamos a tática \texttt{inversion}, desconstruindo o tipo indutivo \texttt{Sorted} e revelando as restrições originadas por \texttt{HdRel}.
+
+\subsection{Fase 3: Correção do \texttt{merge}}
+A ordenação durante a combinação das listas ordenadas (\texttt{merge\_correto}) demandou a introdução de um terceiro lema auxiliar não previsto originalmente: \texttt{le\_all\_merge}.
+Este lema foi criado para demonstrar que se um valor $x$ atua como limitante (upper-bound, respeitando \texttt{le\_all}) para as duas sublistas \texttt{l1} e \texttt{l2}, então ele continua atuando como limitante para o resultado mesclado da lista \texttt{merge (l1, l2)}. 
+
+Na frente combinatória (\texttt{merge\_permuta\_pair}), o caso indutivo onde inserimos \texttt{h2} no meio da concatenação exigiu manipulações algébricas finas sobre os axiomas de Permutação. Alcançamos a prova encadeando a transitividade (\texttt{Permutation\_trans}) aliada ao lema padrão \texttt{Permutation\_cons\_app}, lidando diretamente com o espelhamento (\texttt{Permutation\_sym}).
+
+\subsection{Fase 4: Teorema Principal do Mergesort}
+Para manter a demonstração do teorema \texttt{mergesort\_correto} legível, separamos o \textit{split} principal em dois sub-lemas dedutivos:
+\begin{itemize}
+    \item \textbf{mergesort\_sorted}: provado de maneira direta via indução funcional sobre a chamada principal de \texttt{mergesort l}. As subchamadas recursivas produzem listas ordenadas, e a função \texttt{merge} atua preservando a ordenação, tal como atestado pelo lema de correção provado na Fase 3.
+    \item \textbf{mergesort\_perm}: analogamente resolvido por indução funcional, desta vez utilizando reescrita via \texttt{firstn\_skipn} associada ao lema \texttt{merge\_permuta}.
+\end{itemize}
+
+Com isto, o teorema raiz que unifica ambas as propriedades encerra a formalização de forma extremamente concisa, consolidando as peças.
+
+\section{Código Coq Anotado}
+Abaixo encontra-se a transcrição formal da especificação gerada por intermédio da biblioteca \texttt{coqdoc}.
+
 \input{merge_sort.v}
+
 \end{document}

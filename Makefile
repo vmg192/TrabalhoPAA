@@ -46,6 +46,7 @@ install: all
 clean:
 	@if [ -f src/$(COQMKFILENAME) ]; then $(MAKE) -C src -f $(COQMKFILENAME) clean; fi
 	rm -f src/$(COQMKFILENAME) src/_CoqProject src/*.mk.conf
+	rm -f src/*.vo src/*.vok src/*.vos src/*.glob src/.*.aux src/.lia.cache
 	rm -f latex/*.aux latex/*.log latex/*.out latex/*.bbl latex/*.blg latex/*.toc latex/*.v.tex latex/*.pag
 
 force:
